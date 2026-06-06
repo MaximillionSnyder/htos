@@ -1,0 +1,6 @@
+{
+  "name": "HealthSync",
+  "description": "Sincronizador automático de entrenamientos desde Huawei Health Kit a Strava.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
