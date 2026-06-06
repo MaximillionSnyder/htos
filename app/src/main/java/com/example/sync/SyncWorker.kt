@@ -74,16 +74,41 @@ class SyncWorker(context: Context, workerParams: WorkerParameters) : CoroutineWo
             Log.d(TAG, "Found ${pendingList.size} pending activity records to auto-sync.")
 
             var syncSucceededCount = 0
+            var syncFailedCount = 0
+            var lastSuccessName = ""
+            var lastFailName = ""
+            var lastFailError = ""
+
             for (record in pendingList) {
                 val syncResult = repository.syncToStrava(record.id)
                 if (syncResult.isSuccess) {
                     syncSucceededCount++
+                    lastSuccessName = record.name
                 } else {
+                    syncFailedCount++
+                    lastFailName = record.name
+                    lastFailError = syncResult.exceptionOrNull()?.localizedMessage ?: "Error de red o expiración"
                     Log.e(TAG, "Autosync failed to sync item ${record.id} to Strava", syncResult.exceptionOrNull())
                 }
             }
 
             Log.d(TAG, "Autosync complete. Successfully synced $syncSucceededCount activity records.")
+
+            // Send notification status updates based on the outcome
+            if (syncSucceededCount > 0 && syncFailedCount == 0) {
+                if (syncSucceededCount == 1) {
+                    NotificationHelper.showSuccessNotification(applicationContext, lastSuccessName)
+                } else {
+                    NotificationHelper.showBatchSuccessNotification(applicationContext, syncSucceededCount)
+                }
+            } else if (syncFailedCount > 0) {
+                if (syncSucceededCount == 0 && syncFailedCount == 1) {
+                    NotificationHelper.showFailureNotification(applicationContext, lastFailName, lastFailError)
+                } else {
+                    NotificationHelper.showBatchFailureNotification(applicationContext, syncSucceededCount, syncFailedCount)
+                }
+            }
+
             return Result.success()
 
         } catch (e: Exception) {

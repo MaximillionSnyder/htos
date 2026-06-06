@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.ActivityRecordEntity
 import com.example.data.SyncLogEntity
 import com.example.data.SyncRepository
+import com.example.sync.NotificationHelper
 import com.example.sync.SyncWorker
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -186,16 +187,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             var successCount = 0
             var failCount = 0
+            var lastSuccessName = ""
+            var lastFailName = ""
+            var lastFailError = ""
 
             for (id in itemsToSync) {
+                val record = allRecords.value.find { it.id == id }
+                val workoutName = record?.name ?: "Entrenamiento"
+
                 val result = repository.syncToStrava(id)
-                if (result.isSuccess) successCount++ else failCount++
+                if (result.isSuccess) {
+                    successCount++
+                    lastSuccessName = workoutName
+                } else {
+                    failCount++
+                    lastFailName = workoutName
+                    lastFailError = result.exceptionOrNull()?.localizedMessage ?: "Error de red o expiración"
+                }
             }
 
             _isSyncing.value = false
             if (failCount == 0) {
+                // Post success notifications
+                if (successCount == 1) {
+                    NotificationHelper.showSuccessNotification(getApplication(), lastSuccessName)
+                } else {
+                    NotificationHelper.showBatchSuccessNotification(getApplication(), successCount)
+                }
                 _uiEvents.emit("¡Sincronización exitosa! $successCount subidos a Strava")
             } else {
+                // Post failures or partial success/failures notifications
+                if (successCount == 0 && failCount == 1) {
+                    NotificationHelper.showFailureNotification(getApplication(), lastFailName, lastFailError)
+                } else {
+                    NotificationHelper.showBatchFailureNotification(getApplication(), successCount, failCount)
+                }
                 _uiEvents.emit("Sincronización finalizada: $successCount éxitos, $failCount fallidos")
             }
         }
